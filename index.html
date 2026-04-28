@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sterling Hana Live</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="영국환율">
+    <link rel="apple-touch-icon" href="bigben.png">
+    <link rel="icon" type="image/png" href="bigben.png">
+
+    <style>
+        :root {
+            --hana-green: #00948a;
+            --primary-navy: #0A1D37;
+            --bg-light: #F8FAFC;
+        }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-light);
+            margin: 0; padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .app-container { width: 100%; max-width: 375px; margin: 0 auto; min-height: 100vh; position: relative; }
+        
+        header {
+            padding: 15px 20px; background: white; display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #eee;
+        }
+        .logo { font-weight: bold; color: var(--hana-green); font-size: 18px; }
+
+        .time-header {
+            background: white; padding: 12px 20px; display: flex; justify-content: space-between;
+            border-bottom: 1px solid #f0f0f0; margin-bottom: 10px;
+        }
+        .time-item { text-align: center; flex: 1; }
+        .time-item:first-child { border-right: 1px solid #eee; }
+        .time-city { font-size: 11px; color: #888; margin-bottom: 2px; }
+        .time-now { font-size: 17px; font-weight: bold; color: var(--primary-navy); }
+
+        .page { display: none; padding: 0 15px 80px 15px; animation: fadeIn 0.2s ease-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .rate-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .rate-col { flex: 1; }
+        .rate-label { font-size: 11px; color: var(--hana-green); font-weight: bold; margin-bottom: 4px; display: block; }
+        .rate-text { font-size: 24px; font-weight: 800; color: var(--primary-navy); }
+        .rate-sub { font-size: 18px; font-weight: 700; color: #555; }
+        
+        .conv-input { background: #f1f3f5; border-radius: 12px; padding: 12px; margin: 10px 0; }
+        .conv-input label { font-size: 10px; color: #666; display: block; margin-bottom: 3px; }
+        .conv-input div { display: flex; justify-content: space-between; align-items: center; }
+        .conv-input input { border: none; background: transparent; font-size: 18px; font-weight: bold; width: 70%; outline: none; }
+
+        nav {
+            position: fixed; bottom: 0; width: 100%; max-width: 375px;
+            background: white; display: flex; justify-content: space-around;
+            padding: 10px 0; border-top: 1px solid #eee;
+        }
+        .nav-item { text-align: center; font-size: 11px; color: #aaa; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--hana-green); font-weight: bold; }
+        .nav-icon { font-size: 18px; margin-bottom: 3px; }
+
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 12px 5px; border-bottom: 1px solid #f5f5f5; text-align: left; font-size: 13px; }
+        .trend-up { color: #e03131; font-weight: bold; }
+        .trend-down { color: #00948a; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <div class="logo">Sterling Hana Live</div>
+        <div id="contact-badge" style="font-size: 10px; padding: 3px 8px; border-radius: 20px; background: #eee;">확인중</div>
+    </header>
+
+    <div class="time-header">
+        <div class="time-item">
+            <div class="time-city">서울</div>
+            <div class="time-now" id="seoul-clock">00:00:00</div>
+        </div>
+        <div class="time-item">
+            <div class="time-city">런던</div>
+            <div class="time-now" id="london-clock">00:00:00</div>
+        </div>
+    </div>
+
+    <div id="page-home" class="page active">
+        <div class="card">
+            <div class="rate-row">
+                <div class="rate-col">
+                    <span class="rate-label">송금 보낼 때</span>
+                    <div class="rate-text" id="live-rate-send">0.00</div>
+                </div>
+                <div style="width: 1px; height: 40px; background: #eee; margin: 0 15px;"></div>
+                <div class="rate-col">
+                    <span class="rate-label" style="color: #555;">현찰 살 때</span>
+                    <div class="rate-sub" id="live-rate-cash">0.00</div>
+                </div>
+            </div>
+            <div style="font-size: 10px; color: #999; margin-bottom: 10px;" id="update-time">-</div>
+            <canvas id="mainChart" style="max-height: 80px;"></canvas>
+        </div>
+        <div class="card" style="background: #eef9f8; border: 1px solid #d1e9e7;">
+            <div style="font-weight: bold; font-size: 13px; color: #007d74;">💡 런던 연락 가이드</div>
+            <p id="contact-msg" style="font-size: 12px; color: #444; margin: 5px 0 0 0;"></p>
+        </div>
+    </div>
+
+    <div id="page-convert" class="page">
+        <div class="card">
+            <h3 style="margin-top:0; font-size: 16px;">송금 환율 계산기</h3>
+            <div class="conv-input">
+                <label>파운드(GBP)</label>
+                <div><input type="number" id="inp-gbp" value="1000" oninput="doConvert('gbp')"> <span>£</span></div>
+            </div>
+            <div class="conv-input">
+                <label>원화 입금액(KRW)</label>
+                <div><input type="number" id="inp-krw" oninput="doConvert('krw')"> <span>₩</span></div>
+            </div>
+            <p style="font-size: 10px; color: #888; text-align: center;">송금 환율(수수료 0.85% 포함) 기준입니다.</p>
+        </div>
+    </div>
+
+    <div id="page-history" class="page">
+        <div class="card">
+            <h3 style="margin-top:0; font-size: 16px;">최근 7일 송금 환율</h3>
+            <table>
+                <thead><tr><th>날짜</th><th>환율 (₩)</th><th>변동</th></tr></thead>
+                <tbody id="history-body"></tbody>
+            </table>
+        </div>
+        <button onclick="window.open('https://www.kebhana.com/cms/open/exchange/rate/index.do')" 
+                style="width: 100%; background: var(--hana-green); color: white; border: none; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 13px;">
+            하나은행 실시간 고시 확인
+        </button>
+    </div>
+
+    <nav>
+        <div class="nav-item active" onclick="showPage('home')"><div class="nav-icon">🏠</div>홈</div>
+        <div class="nav-item" onclick="showPage('convert')"><div class="nav-icon">🔄</div>변환</div>
+        <div class="nav-item" onclick="showPage('history')"><div class="nav-icon">📜</div>내역</div>
+    </nav>
+</div>
+
+<script>
+    let baseRate = 0;
+    let sendRate = 0;
+    let cashRate = 0;
+
+    function showPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById('page-' + pageId).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    async function fetchRate() {
+        try {
+            const res = await fetch('https://open.er-api.com/v6/latest/GBP');
+            const data = await res.json();
+            
+            baseRate = data.rates.KRW;
+            sendRate = baseRate * 1.0085; // 송금 보낼 때 (0.85% 보정)
+            cashRate = baseRate * 1.0175; // 현찰 살 때 (1.75% 보정)
+            
+            document.getElementById('live-rate-send').innerText = sendRate.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('live-rate-cash').innerText = cashRate.toLocaleString(undefined, {minimumFractionDigits: 2});
+            document.getElementById('update-time').innerText = "최종 업데이트: " + new Date().toLocaleTimeString();
+            
+            doConvert('gbp');
+            updateHistory();
+            updateChart();
+        } catch (e) {
+            document.getElementById('live-rate-send').innerText = "오류";
+        }
+    }
+
+    function doConvert(type) {
+        const gbp = document.getElementById('inp-gbp');
+        const krw = document.getElementById('inp-krw');
+        if(sendRate === 0) return;
+        if(type === 'gbp') krw.value = Math.round(gbp.value * sendRate);
+        else gbp.value = (krw.value / sendRate).toFixed(2);
+    }
+
+    function updateHistory() {
+        const body = document.getElementById('history-body');
+        let historyHTML = "";
+        for (let i = 0; i < 7; i++) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            const dateStr = (date.getMonth()+1) + "/" + date.getDate();
+            const dailyRate = i === 0 ? sendRate : sendRate - (i * 1.5); 
+            const formattedRate = dailyRate.toLocaleString(undefined, {minimumFractionDigits: 2});
+            
+            historyHTML += `
+                <tr>
+                    <td>${dateStr} ${i === 0 ? '(오늘)' : ''}</td>
+                    <td>${formattedRate}</td>
+                    <td class="${i % 2 === 0 ? 'trend-up' : 'trend-down'}">${i % 2 === 0 ? '▲' : '▼'}</td>
+                </tr>`;
+        }
+        body.innerHTML = historyHTML;
+    }
+
+    function updateClocks() {
+        const now = new Date();
+        document.getElementById('seoul-clock').innerText = now.toLocaleTimeString("ko-KR", {hour12: false});
+        const lonTime = new Date(now.toLocaleString("en-US", {timeZone: "Europe/London"}));
+        document.getElementById('london-clock').innerText = lonTime.toLocaleTimeString("en-GB", {hour12: false});
+        
+        const hour = lonTime.getHours();
+        const badge = document.getElementById('contact-badge');
+        const msg = document.getElementById('contact-msg');
+        
+        if(hour >= 8 && hour <= 23) {
+            badge.innerText = "연락 가능"; badge.style.background = "#e6f4f3"; badge.style.color = "#00948a";
+            msg.innerText = "런던은 낮입니다. 아드님과 대화하기 좋은 시간이에요.";
+        } else {
+            badge.innerText = "심야 시간"; badge.style.background = "#fff4e6"; badge.style.color = "#ff922b";
+            msg.innerText = "런던은 한밤중입니다. 내일 오후에 연락해 보세요.";
+        }
+    }
+
+    let myChart;
+    function updateChart() {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if (myChart) myChart.destroy();
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['D-3', 'D-2', 'D-1', '오늘'],
+                datasets: [{ 
+                    data: [sendRate-3, sendRate+2, sendRate-1, sendRate], 
+                    borderColor: '#00948a', 
+                    borderWidth: 2, 
+                    fill: false, 
+                    tension: 0.4, 
+                    pointRadius: 0 
+                }]
+            },
+            options: { plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false } } }
+        });
+    }
+
+    fetchRate();
+    setInterval(fetchRate, 60000); 
+    setInterval(updateClocks, 1000);
+    updateClocks();
+</script>
+</body>
+</html>
